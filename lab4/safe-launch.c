@@ -1,0 +1,6 @@
+#include "common.h"
+#include <dirent.h>
+#include <fcntl.h>
+#include <ctype.h>
+static void close_extra(void){DIR *d=opendir("/proc/self/fd");if(!d)die("opendir");int keep=dirfd(d);struct dirent *e;while((e=readdir(d))){char *end;long n=strtol(e->d_name,&end,10);if(!*end&&n>=3&&n<=INT_MAX&&n!=keep)close((int)n);}closedir(d);}
+int main(int argc,char **argv){if(argc<2){fprintf(stderr,"usage: safe-launch childinfo [literal...] | pinfo\n");return 2;}const char *path=NULL;if(!strcmp(argv[1],"childinfo")&&argc<=6){path="./childinfo";for(int i=2;i<argc;i++){if(strlen(argv[i])>128)return 2;for(const unsigned char *p=(unsigned char*)argv[i];*p;p++)if(*p<32||*p==127)return 2;}}else if(!strcmp(argv[1],"pinfo")&&argc==2)path="./pinfo";if(!path){fprintf(stderr,"command or arguments rejected\n");return 2;}char *env[]={"LAB_MODE=safe","LANG=C",NULL};char executable[PATH_MAX];ssize_t n=readlink("/proc/self/exe",executable,sizeof executable-1);if(n<0||n==(ssize_t)sizeof executable-1)die("readlink");executable[n]=0;char *slash=strrchr(executable,'/');if(!slash)return 1;size_t remaining=sizeof executable-(size_t)(slash+1-executable);if(strlen(path+2)>=remaining)return 1;strcpy(slash+1,path+2);close_extra();execve(executable,argv+1,env);die("execve");}

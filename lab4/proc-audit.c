@@ -1,0 +1,5 @@
+#include "common.h"
+#include <fcntl.h>
+static void read_field(int dir,const char *name,char *b,size_t cap){int fd=openat(dir,name,O_RDONLY);if(fd<0)die(name);ssize_t n;do{n=read(fd,b,cap-1);}while(n<0&&errno==EINTR);if(n<0)die(name);close(fd);if(n==0){fprintf(stderr,"%s empty\n",name);exit(1);}b[n]=0;}
+static const char *base(const char *s){const char *p=strrchr(s,'/');return p?p+1:s;}
+int main(int argc,char **argv){if(argc!=2)return 2;long pid=number(argv[1],1,INT_MAX);char path[64],cmd[4096],comm[256],exe[4096];snprintf(path,sizeof path,"/proc/%ld",pid);int dir=open(path,O_RDONLY|O_DIRECTORY);if(dir<0)die("open proc");read_field(dir,"cmdline",cmd,sizeof cmd);read_field(dir,"comm",comm,sizeof comm);comm[strcspn(comm,"\n")]=0;ssize_t n=readlinkat(dir,"exe",exe,sizeof exe-1);if(n<0)die("readlink exe");if(n==(ssize_t)sizeof exe-1){fprintf(stderr,"exe path too long\n");return 1;}exe[n]=0;close(dir);printf("argv[0]=%s\ncomm=%s\nexe=%s\n",cmd,comm,exe);printf("argv[0] vs exe: %s\n",strcmp(base(cmd),base(exe))?"different":"same");printf("comm vs exe: %s\n",strncmp(comm,base(exe),15)?"different":"same (first 15 bytes)");return 0;}

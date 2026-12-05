@@ -1,0 +1,4 @@
+#include "common.h"
+#include <dirent.h>
+#include <ctype.h>
+int main(void){DIR *d=opendir("/proc");if(!d)die("opendir");printf("PID PPID S NAME\n");struct dirent *e;while((e=readdir(d))){if(strspn(e->d_name,"0123456789")!=strlen(e->d_name))continue;char path[512],line[1024],name[256]="";long pid=-1,ppid=-1;unsigned long uid=ULONG_MAX;char state='?';snprintf(path,sizeof path,"/proc/%s/status",e->d_name);FILE *f=fopen(path,"r");if(!f)continue;while(fgets(line,sizeof line,f)){if(sscanf(line,"Pid: %ld",&pid)==1)continue;if(sscanf(line,"PPid: %ld",&ppid)==1)continue;if(sscanf(line,"Uid: %lu",&uid)==1)continue;if(sscanf(line,"State: %c",&state)==1)continue;if(!strncmp(line,"Name:",5)){char *s=line+5;while(*s==' '||*s=='\t')s++;s[strcspn(s,"\n")]=0;snprintf(name,sizeof name,"%.255s",s);}}int ok=!ferror(f);fclose(f);if(ok&&uid==getuid()&&pid>0&&ppid>=0&&name[0])printf("%ld %ld %c %s\n",pid,ppid,state,name);}closedir(d);return 0;}
